@@ -4,7 +4,7 @@ const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { runInNewContext } = require('node:vm');
 const defaults = require('../settings.json');
-function fixture({ settings = {}, params = {}, index = true, tags = true, request = async () => ({ data: [] }) } = {}) {
+function fixture({ settings = {}, forumAttributes = {}, params = {}, index = true, tags = true, request = async () => ({ data: [] }) } = {}) {
   const exports = {}, hooks = new Map(), before = [];
   class Component { oninit(vnode) { this.attrs = vnode.attrs; } }
   class Page extends Component {}
@@ -27,7 +27,7 @@ function fixture({ settings = {}, params = {}, index = true, tags = true, reques
     flarum: { reg: { get: (_, name) => core[name] || component, add: (_, name, value) => exports[name] = value } },
   });
   app.init();
-  app.forum = { attribute: key => key === 'apiUrl' ? '/api' : ({...defaults, ...settings})[key.replace('elChocoSubforums_', '')] };
+  app.forum = { attribute: key => key === 'apiUrl' ? '/api' : key.startsWith('elChocoSubforums_') ? ({...defaults, ...settings})[key.replace('elChocoSubforums_', '')] : forumAttributes[key] };
   before.forEach(fn => fn());
   return { app, exports, hooks };
 }
@@ -202,5 +202,55 @@ test('The navigation link is optional and uses the independent overview route', 
     hooks.get('flarum/forum/components/IndexSidebar.navItems')[0]({add:(k,v)=>added.set(k,v),has:()=>false});
     assert.equal(added.has('elChocoSubforums'),enabled==='1');
     if(enabled==='1') assert.equal(added.get('elChocoSubforums').attrs.href,app.route('el-choco.subforums'));
+  }
+});
+
+
+test('Hidden blog/wiki roots, descendants and secondary categories are excluded', () => {
+  const { forumTree, forumChildren } = fixture().exports.data;
+  const payload = { data: [tag(1), tag(2, 1), tag(3), tag(4, 3), tag(5, 4), tag(6, null, { isPrimary: false, position: null }), tag(7, null, { isPrimary: false, position: null })] };
+  const original = JSON.stringify(payload);
+  const tree = forumTree(payload, { hideBlogTags: true, blogTags: [3, '6'] });
+  assert.equal(tree.roots.map(row => row.id).join(','), '1');
+  assert.equal(forumChildren(tree.roots[0]).map(row => row.id).join(','), '2');
+  assert.equal(tree.secondary.map(row => row.id).join(','), '7');
+  assert.equal(JSON.stringify(payload), original);
+});
+
+test('A wiki child is removed without hiding its normal parent or sibling', () => {
+  const { forumTree, forumChildren } = fixture().exports.data;
+  const tree = forumTree({ data: [tag(1), tag(2, 1), tag(3, 1), tag(4, 2)] }, { hideBlogTags: true, blogTags: ['2'] });
+  assert.equal(tree.roots.length, 1);
+  assert.equal(forumChildren(tree.roots[0]).map(row => row.id).join(','), '3');
+});
+
+test('The native isBlog flag covers blog categories when the configured ID list is unavailable', () => {
+  const { forumTree } = fixture().exports.data;
+  const tree = forumTree({ data: [tag(1), tag(2, null, { isBlog: true }), tag(3, 2)] }, { hideBlogTags: true });
+  assert.equal(tree.roots.map(row => row.id).join(','), '1');
+});
+
+test('Blog categories stay visible when the native hide setting is off or FoF Blog is absent', () => {
+  const { forumTree } = fixture().exports.data;
+  const payload = { data: [tag(1), tag(2, null, { isBlog: true })] };
+  assert.equal(forumTree(payload).roots.length, 2);
+  assert.equal(forumTree(payload, { hideBlogTags: false, blogTags: ['2'] }).roots.length, 2);
+});
+
+test('Blog exclusion handles cyclic tag relationships without looping or promoting orphans', () => {
+  const { forumTree } = fixture().exports.data;
+  const tree = forumTree({ data: [tag(1), tag(2, 3), tag(3, 2), tag(4, 99)] }, { hideBlogTags: true, blogTags: ['2', '99'] });
+  assert.equal(tree.roots.map(row => row.id).join(','), '1');
+});
+
+test('The compiled board respects the native Blog hide setting without changing the payload', async () => {
+  for (const value of [true, false, '0', '1', undefined]) {
+    const payload = { data: [tag(1), tag(2), tag(3, 2)] };
+    const original = JSON.stringify(payload);
+    const { exports } = fixture({ forumAttributes: { blogHideTags: value, blogTags: ['2'] }, request: async () => payload });
+    const board = new exports.board.SubforumsBoard();
+    board.oninit({ attrs: { config: {} } }); await tick();
+    assert.equal(board.groups.roots.length, value === true || value === '1' ? 1 : 2);
+    assert.equal(JSON.stringify(payload), original);
   }
 });

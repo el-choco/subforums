@@ -27,7 +27,9 @@ php flarum migrate
 php flarum cache:clear
 ```
 
-Enable **Subforums** in Administration. Configure it under its extension settings. This initial build is **0.1.0-beta.1**, intended for compatibility testing. Before Packagist publication, use the ZIP/path-repository instructions supplied separately.
+Enable **Subforums** in Administration. Configure it under its extension settings. This initial build is **0.1.0-beta.2**, intended for compatibility testing. Before Packagist publication, use the ZIP/path-repository instructions supplied separately.
+
+The overview respects FoF Blog’s native hide-tags setting, including children and secondary blog/wiki categories. Renaming Blog to Wiki through Linguist does not affect the integration. Turning the hide setting off restores their normal visibility.
 
 ## Theme compatibility
 
@@ -76,7 +78,7 @@ php flarum migrate
 php flarum cache:clear
 ```
 
-Anschließend **Subforums** aktivieren. Vor der Packagist-Veröffentlichung die separat mitgelieferte ZIP-Anleitung mit lokalem Composer-Repository verwenden. Diese erste Version **0.1.0-beta.1** dient zum Testen der Kompatibilität.
+Anschließend **Subforums** aktivieren. Vor der Packagist-Veröffentlichung die separat mitgelieferte ZIP-Anleitung mit lokalem Composer-Repository verwenden. Diese erste Version **0.1.0-beta.2** dient zum Testen der Kompatibilität.
 
 ## Einstellungen
 
@@ -103,3 +105,5 @@ Die Extension liest vorhandene Tags und Diskussionen über die Flarum-API mit de
 Letzte Diskussionen werden erst in der Nähe des sichtbaren Bereichs geladen, mit höchstens drei gleichzeitigen Anfragen. Aus bis zu zehn nach Aktivität sortierten Diskussionen werden zwei passende ausgewählt. Fremde globale Sticky-Themen werden entfernt; dadurch können bei vielen Stickies weniger Treffer übrig bleiben. Angezeigt wird der Autor des letzten Beitrags, soweit vorhanden. Ohne aktivierte letzte Diskussionen entfallen diese zusätzlichen Anfragen.
 
 Die Umsetzung wurde aus der eigenständig entwickelten Kobalt-Ansicht herausgelöst. Es wurde kein Quellcode aus FoF Categories übernommen. MIT-Lizenz · el-choco.
+
+Die Übersicht beachtet FoF Blogs Ausblendung für Blog-/Wiki-Kategorien einschließlich Unterkategorien und sekundärer Tags. Eine Umbenennung per Linguist ändert daran nichts. Ist die Ausblendung ausgeschaltet, erscheinen die Kategorien wieder normal.
